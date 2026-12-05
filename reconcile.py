@@ -13,14 +13,18 @@ MISSING  = "MISSING"
 def normalize(field_name: str, value: str) -> str:
 
     if field_name in ("gross_weight", "vgm_kg"):
-        number=value.replace(",","").split()[0]
-        return str(float(number))
+        # Compare the first number numerically ("13,480.00" == "13480 KG").
+        # Values with no number (e.g. "N/A") fall through to text comparison
+        # instead of crashing the whole run.
+        match=re.search(r"\d[\d,]*(?:\.\d+)?", str(value))
+        if match:
+            return str(float(match.group().replace(",", "")))
 
     if field_name == "package_count":
-        digits=re.findall(r"\d+", value)
-        return digits[0] if digits else value.strip().upper()
+        digits=re.findall(r"\d+", str(value))
+        return digits[0] if digits else str(value).strip().upper()
 
-    cleaned=value.upper()
+    cleaned=str(value).upper()
     for ch in "/,()":
         cleaned=cleaned.replace(ch, " ")
     cleaned=" ".join(cleaned.split()) 

@@ -80,7 +80,9 @@ async def reconcile_uploads(
     try:
         for label, upload in uploaded.items():
             if upload is not None and upload.filename:
-                dest = tmpdir / upload.filename
+                # Never trust the client's filename: a name like "../../x" or an
+                # absolute path would escape tmpdir. Use a fixed per-slot name.
+                dest = tmpdir / f"{label.lower().replace(' ', '_')}.pdf"
                 with dest.open("wb") as fh:
                     shutil.copyfileobj(upload.file, fh)
                 documents[label] = str(dest)
