@@ -36,6 +36,9 @@ Rules:
 - For package_count, return ONLY the integer number of packages as digits (e.g. "430"). Do not include unit words like "CARTONS" or "PALLETS".
 - container_no is a shipping CONTAINER number, always formatted as EXACTLY 4 uppercase letters followed by 7 digits (ISO 6346), e.g. "MEDU7745120". Extract it from EVERY document that shows a container number (Bill of Lading, Shipping Instruction, and VGM Certificate all carry one). Return the code only, with no surrounding words.
 - bl_number is the Bill of Lading / document number, usually labelled "B/L No.", "Bill of Lading No.", "Booking No.", or "Document No." (e.g. "MEDUSG512884170"). It is NOT a container number: a code in the 4-letters-then-7-digits container format must go in container_no, NEVER in bl_number. If the document does not clearly show its OWN Bill of Lading number, set bl_number to null - do not borrow the container number to fill it. Shipping Instructions and VGM Certificates usually have no Bill of Lading number.
+- gross_weight and vgm_kg are DIFFERENT quantities. Never copy one into the other.
+- gross_weight is the CARGO gross weight in kg (goods plus packaging, EXCLUDING the container itself), as stated in the cargo particulars of a Bill of Lading or Shipping Instruction. A VGM Certificate does not state cargo gross weight: for a VGM Certificate set gross_weight to null.
+- vgm_kg is the Verified Gross Mass of the packed container in kg (cargo PLUS the container's own tare weight), as declared on a VGM Certificate. Set it to null for documents that do not declare a VGM.
 - For seal_no, return the seal code exactly as printed, with no surrounding words.
 - vessel_name and voyage_no are TWO SEPARATE fields. Never combine them.
 - vessel_name is the ship's name only (e.g. "MSC POH LIN"). Exclude any voyage number, call sign, or IMO number.

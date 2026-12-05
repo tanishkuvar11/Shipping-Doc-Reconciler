@@ -4,7 +4,7 @@
 
 <p align="center">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white">
-  <img alt="LLM" src="https://img.shields.io/badge/LLM-Groq%20Llama%203.3-F55036?logo=meta&logoColor=white">
+  <img alt="LLM" src="https://img.shields.io/badge/LLM-Groq%20gpt--oss--120b-F55036?logo=meta&logoColor=white">
   <img alt="Standard" src="https://img.shields.io/badge/ISO%206346-check%20digit-2E7D32">
   <img alt="Status" src="https://img.shields.io/badge/status-prototype-blue">
 </p>
@@ -40,11 +40,12 @@ A shipment is described by several documents: a **Bill of Lading**, a **Shipping
 
 ## Features
 
-- **PDF → structured fields** using an LLM (Groq's free Llama 3.3 70B). Fields are extracted by the model at run time. An optional **replay mode** re-uses the JSON cached from your last real run for fast, offline, repeatable checks.
+- **PDF → structured fields** using an LLM (Groq, `openai/gpt-oss-120b` by default, configurable via `GROQ_MODEL`). Fields are extracted by the model at run time. An optional **replay mode** re-uses the JSON cached from your last real run for fast, offline, repeatable checks.
 - **Smart normalization** so formatting noise doesn't create false mismatches:
   - weights compare numerically (`"12,000 KG"` == `12000`)
   - package counts compare as integers (`"430 CARTONS"` == `430`)
   - missing fields (`null`) are treated as absent, not as empty strings
+- **Cross-field physics check** — the VGM must equal cargo gross weight plus a plausible container tare (1,500–5,000 kg), so an impossible weight declaration is flagged even when no two documents state the same quantity.
 - **Preserves real differences** — e.g. same consignee company but a different address is flagged, not hidden.
 - **Two axes of validation per field:**
   - *Cross-document* — do the documents agree with each other? (`AGREE` / `MISMATCH` / `SINGLE`)
@@ -120,20 +121,18 @@ BL_RECONCILER_REPLAY=1 python pipeline.py
 [OK ] voyage_no            AGREE
 [OK ] port_of_discharge    AGREE     [VALID]
         - MELBOURNE  [OK UN/LOCODE AUMEL (Melbourne, AU) - seaport]
-[XX ] gross_weight         MISMATCH
-        - Bill of Lading        : 13,480.00
-        - Shipping Instruction  : 13,480.00
-        - VGM Certificate       : 14,000
+[OK ] gross_weight         AGREE
 [OK ] hs_code              AGREE     [VALID]
         - 9403.60  [OK HS 940360: Furniture; wooden, other than for office, kitchen or bedroom use]
 [OK ] package_count        AGREE
-[ . ] vgm_kg               SINGLE
+[ . ] vgm_kg               SINGLE    [INVALID]
+        - 14,000 KG  [!! VGM 14,000 kg - cargo 13,480 kg (Bill of Lading) = 520 kg implied container tare: outside the plausible 1,500-5,000 kg range]
 --------------------------------------------------------
-3 mismatch(es) and 2 validation error(s) across 11 fields.
+2 mismatch(es) and 3 validation error(s) across 11 fields.
 ========================================================
 ```
 
-> The `container_no` line shows the two axes working independently: the reads **MISMATCH** across documents (the Shipping Instruction has `...014` instead of `...104`) *and* that mistyped read is **INVALID** by ISO 6346, while the other two are valid. Crucially, agreement and validity are separate — if all three documents had *agreed* on a number with a bad check digit, it would still be flagged `AGREE [INVALID]`, because agreeing on a wrong value is not the same as being correct. `consignee` shows a mismatch with no validity axis: same company, different address — a real conflict with no external "ground truth" to check against. And `bl_number` is `[INVALID]` here because these fictitious samples use an invented carrier prefix (`CBSU`) that isn't a registered shipping line.
+> The `container_no` line shows the two axes working independently: the reads **MISMATCH** across documents (the Shipping Instruction has `...014` instead of `...104`) *and* that mistyped read is **INVALID** by ISO 6346, while the other two are valid. Crucially, agreement and validity are separate — if all three documents had *agreed* on a number with a bad check digit, it would still be flagged `AGREE [INVALID]`, because agreeing on a wrong value is not the same as being correct. `consignee` shows a mismatch with no validity axis: same company, different address — a real conflict with no external "ground truth" to check against. `vgm_kg` shows a cross-field rule: the VGM (packed container) is never compared for equality with the cargo gross weight, because they are different quantities. Instead, VGM minus cargo must be a plausible empty-container weight; here it leaves only 520 kg, which no real container weighs. And `bl_number` is `[INVALID]` here because these fictitious samples use an invented carrier prefix (`CBSU`) that isn't a registered shipping line.
 
 Reading the verdicts — each field has up to **two independent** verdicts:
 
@@ -145,7 +144,7 @@ Reading the verdicts — each field has up to **two independent** verdicts:
 | `XX ` | `MISMATCH` | Documents disagree — values are listed for inspection. |
 | ` . ` | `SINGLE` | Only one document carries this field. |
 
-**Axis 2 — validity** (shown only for fields with a ground-truth check: `container_no`, `bl_number`, `port_of_discharge`, `hs_code`):
+**Axis 2 — validity** (shown only for fields with a ground-truth check: `container_no`, `bl_number`, `port_of_discharge`, `hs_code`, and `vgm_kg` via the cross-field tare check):
 
 | Verdict | Meaning |
 |---|---|

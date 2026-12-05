@@ -110,6 +110,27 @@ def check_bl_number(value: str):
     return False, f"Unrecognised carrier prefix '{prefix}'"
 
 
+# Approximate empty (tare) weight of ISO shipping containers, in kg: from about
+# 2,200 for a 20' dry box up to about 4,800 for a 40' reefer. Kept deliberately
+# wide so only physically implausible declarations are flagged.
+TARE_MIN_KG = 1500
+TARE_MAX_KG = 5000
+
+
+def check_vgm(vgm_kg: float, cargo_gross_kg: float, cargo_source: str):
+    """Cross-field rule: VGM = cargo gross weight + container tare, so
+    VGM - cargo must be a plausible container tare weight."""
+    tare = vgm_kg - cargo_gross_kg
+    basis = (f"VGM {vgm_kg:,.0f} kg - cargo {cargo_gross_kg:,.0f} kg ({cargo_source}) "
+             f"= {tare:,.0f} kg implied container tare")
+    if tare <= 0:
+        return False, f"{basis}: VGM must exceed the cargo weight alone"
+    if not TARE_MIN_KG <= tare <= TARE_MAX_KG:
+        return False, (f"{basis}: outside the plausible "
+                       f"{TARE_MIN_KG:,}-{TARE_MAX_KG:,} kg range for a container")
+    return True, f"{basis}: plausible"
+
+
 def field_note(field: str, value: str):
     """Return (status, note) ground-truth check for a single field value,
     or (None, "") if the field has no knowledge-base check."""

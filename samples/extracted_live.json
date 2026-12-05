@@ -33,7 +33,7 @@
     "vessel_name": "PACIFIC HERON",
     "voyage_no": "GH551B",
     "port_of_discharge": null,
-    "gross_weight": "14,000 KG",
+    "gross_weight": null,
     "hs_code": null,
     "package_count": null,
     "vgm_kg": "14,000 KG"

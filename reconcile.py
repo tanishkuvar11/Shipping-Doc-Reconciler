@@ -2,7 +2,7 @@ import json
 import re
 from pathlib import Path
 
-from reference_data import field_note
+from reference_data import check_vgm, field_note
 from extract import TARGET_FIELDS
 
 AGREE    = "AGREE"
@@ -48,7 +48,9 @@ def reconcile(docs: dict) -> list:
                 values[doc_name]=fields[field]
 
         normalized=[normalize(field,v) for v in values.values()]
-        if len(values)==1:
+        if not values:
+            status=MISSING
+        elif len(values)==1:
             status=SINGLE
         elif len(set(normalized))==1:
             status=AGREE
@@ -68,7 +70,40 @@ def reconcile(docs: dict) -> list:
             result["valid"]=all(ok for ok, _ in notes.values())
         results.append(result)
 
+    _check_vgm_against_cargo(results, docs)
     return results
+
+
+def _kg(value):
+    """First number in a weight value as a float, or None if there is none."""
+    match=re.search(r"\d[\d,]*(?:\.\d+)?", str(value))
+    return float(match.group().replace(",", "")) if match else None
+
+
+def _check_vgm_against_cargo(results: list, docs: dict) -> None:
+    """VGM (packed container) and cargo gross weight are different quantities,
+    so they are not compared for equality. Instead check the physics:
+    VGM - cargo gross must be a plausible container tare weight."""
+    vgm_row=next((r for r in results if r["field"]=="vgm_kg"), None)
+    if vgm_row is None:
+        return
+    # Cargo gross weight from the first document that states one (B/L first).
+    cargo=next(((doc, _kg(f["gross_weight"])) for doc, f in docs.items()
+                if f.get("gross_weight") is not None and _kg(f["gross_weight"]) is not None),
+               None)
+    if cargo is None:
+        return
+    cargo_doc, cargo_kg=cargo
+
+    notes=vgm_row.setdefault("notes", {})
+    for doc, value in vgm_row["values"].items():
+        vgm=_kg(value)
+        if vgm is not None:
+            notes[doc]=check_vgm(vgm, cargo_kg, cargo_doc)
+    if notes:
+        vgm_row["valid"]=all(ok for ok, _ in notes.values())
+    else:
+        del vgm_row["notes"]
 
 
 def load_docs(path: str = "samples/extracted_live.json") -> dict:
