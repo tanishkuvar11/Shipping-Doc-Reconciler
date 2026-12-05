@@ -16,7 +16,7 @@
     "bl_number": null,
     "container_no": "CBSU7392014",
     "seal_no": "SG443019",
-    "consignee": "SOUTHERN HOME LIVING PTY LTD 6/88 Cheltenham Road Dandenong, Victoria 3175 Australia",
+    "consignee": "SOUTHERN HOME LIVING PTY LTD 6/88 Cheltenham Road Dandenong Victoria 3175 Australia",
     "vessel_name": "PACIFIC HERON",
     "voyage_no": "GH551B",
     "port_of_discharge": "MELBOURNE",
@@ -33,9 +33,9 @@
     "vessel_name": "PACIFIC HERON",
     "voyage_no": "GH551B",
     "port_of_discharge": null,
-    "gross_weight": "14,000",
+    "gross_weight": "14,000 KG",
     "hs_code": null,
     "package_count": null,
-    "vgm_kg": "14,000"
+    "vgm_kg": "14,000 KG"
   }
 }

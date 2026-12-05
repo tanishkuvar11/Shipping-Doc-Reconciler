@@ -51,9 +51,13 @@ def call_llm(prompt: str) -> str:
 
     from groq import Groq
     client = Groq()  # reads GROQ_API_KEY from the environment
+    # Groq retires models over time; override with GROQ_MODEL when that happens.
     response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        max_tokens=1024,
+        model=os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
+        # gpt-oss is a reasoning model: its reasoning tokens count against this
+        # budget, so leave headroom beyond the ~300-token JSON answer.
+        max_tokens=4096,
+        reasoning_effort="low",
         messages=[{"role": "user", "content": prompt}],
     )
     return response.choices[0].message.content
